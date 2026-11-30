@@ -11,10 +11,12 @@ const path = require('path');
 const SCOPE = /[\\/]Jovi[\\/]Localhost[\\/]/i;
 const SKIP_DIRS = /[\\/](node_modules|bin|obj|dist|publish|wwwroot|Migrations|\.git|\.vs)[\\/]/i;
 // 目錄掃描時檢查的檔案
-const SCAN_FILE = /\.(cs|vue|ts|csproj|sql|ps1)$|^package\.json$|^appsettings(\..+)?\.json$|^\.env(\..+)?$/i;
+const SCAN_FILE = /\.(cs|vue|ts|csproj|sql|ps1)$|^package\.json$|^appsettings(\..+)?\.json$|^\.env(\..+)?$|^web\.config$|\.exe\.config$/i;
 
 const isCs = f => f.endsWith('.cs');
 const isSql = f => f.endsWith('.cs') || f.endsWith('.sql');
+const isFront = f => f.endsWith('.ts') || f.endsWith('.vue');
+const isConfig = f => /^web\.config$|\.exe\.config$/.test(f);
 
 // 逐行規則：test(檔名)、pattern、message；skip 為完整路徑的排除條件
 const RULES = [
@@ -35,11 +37,31 @@ const RULES = [
   { test: f => f.endsWith('.csproj'), pattern: /Version="[^"]*\*[^"]*"/, message: '.csproj 使用浮動版本；須寫明確版本號。' },
   { test: f => f === 'package.json', pattern: /"[^"]+"\s*:\s*"[\^~]/, message: 'package.json 使用浮動版本（^ 或 ~）；須以 --save-exact 寫明確版本。' },
   { test: f => /^appsettings(\..+)?\.json$/.test(f), pattern: /"[^"]*\b(Server|Data Source|Password|Pwd)\s*=/i, message: 'appsettings 含明文連線字串；機密須以 AES-256 加密後存放。' },
-  { test: f => f.endsWith('.ts') || f.endsWith('.vue'), pattern: /window\.open\(\s*['"`]\//, message: 'window.open 寫死根路徑；站內路徑須以 import.meta.env.BASE_URL 組成。' },
+  { test: isConfig, pattern: /\b(Server|Data Source|Password|Pwd)\s*=\s*[^;"\s]/i, message: '.config 含明文連線字串或密碼；機密不得以明文或 Base64 存放，須加密並限制檔案權限。' },
+  { test: isFront, pattern: /\.(innerHTML|outerHTML)\s*=(?!=)|\binsertAdjacentHTML\(|\bdocument\.write(ln)?\(/, message: '直接寫入 HTML（innerHTML／outerHTML／insertAdjacentHTML／document.write）；不可信資料須以 textContent 或 {{ }} 輸出（儲存型 XSS）。' },
+  { test: isFront, pattern: /window\.open\(\s*['"`]\//, message: 'window.open 寫死根路徑；站內路徑須以 import.meta.env.BASE_URL 組成。' },
 ];
 
 // 跨行規則：以整段文字比對，依命中位置換算行號（Edit 時只回報片段內的命中）
+// locate(m) 回傳要回報的位置（預設為命中起點）；filter(m, text, file) 回傳 false 時略過該筆命中
 const MULTILINE_RULES = [
+  {
+    // 非 BusinessException 的 catch 內，把例外訊息放進回應或 BusinessException（不跨越下一個 catch）
+    test: isCs,
+    pattern: /\bcatch\s*\(\s*(?!BusinessException\b)(?:[\w.]+\.)?\w*Exception\s+(\w+)\s*\)(?:(?!\bcatch\b)[\s\S]){0,1500}?\b(?:ApiResponse\w*|Ok|BadRequest|NotFound|Problem|StatusCode|Content|Json|WriteAsync|WriteAsJsonAsync|BusinessException)\b[^;]*?\b\1\.(?:Message|StackTrace|InnerException|ToString\(\))/g,
+    locate: m => m.index + m[0].length,
+    message: '將例外的 Message／StackTrace 回傳給前端（揭露 SQL 或內部資訊）；應交由全域 Middleware 回傳通用訊息，例外寫入 Log 與 BasicExceptionlog。',
+  },
+  {
+    // Controller 的寫入端點須有 Policy；只需登入的端點於方法上明確標註 [Authorize]（表示刻意），開放端點標註 [AllowAnonymous]
+    test: isCs,
+    pattern: /(?:^[ \t]*\[[^\n]*\r?\n)*?^[ \t]*\[Http(?:Post|Put|Delete|Patch)\b[^\n]*\r?\n(?:^[ \t]*\[[^\n]*\r?\n)*/gm,
+    locate: m => m.index + m[0].search(/\[Http/),
+    filter: (m, text, file) => /[\\/]Controllers[\\/]/i.test(file)
+      && !/\[(Authorize|AllowAnonymous)\b/.test(m[0])
+      && !/^\s*\[Authorize\s*\(\s*Policy/m.test(text.slice(0, Math.max(0, text.search(/\bclass\s/)))),
+    message: '寫入端點（POST／PUT／DELETE／PATCH）未指定權限 Policy（越權新增／修改）；須標註 [Authorize(Policy = ...)]，只需登入者於方法上明確標註 [Authorize]，開放端點標註 [AllowAnonymous]。',
+  },
   { test: isCs, pattern: /\bcatch\s*(\([^)]*\)\s*(when\s*\([^)]*\)\s*)?)?\{\s*\}/g, message: '空的 catch 區塊（吞掉例外）；須處理或重新丟出，確屬刻意時於區塊內以註解說明原因。' },
 ];
 
@@ -103,7 +125,9 @@ function checkFile(file, range) {
   for (const rule of MULTILINE_RULES) {
     if (!rule.test(name)) continue;
     for (const m of text.matchAll(rule.pattern)) {
-      const i = text.slice(0, m.index).split(/\r?\n/).length - 1;
+      if (rule.filter && !rule.filter(m, text, file)) continue;
+      const pos = rule.locate ? rule.locate(m) : m.index;
+      const i = text.slice(0, pos).split(/\r?\n/).length - 1;
       if (inRange(i) && !isComment(lines[i])) problems.push(`第 ${i + 1} 行：${rule.message}`);
     }
   }

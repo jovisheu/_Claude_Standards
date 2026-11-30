@@ -14,6 +14,7 @@ public class BasicSyslogSaveTracker
         nameof(Models.BasicLoginErrlog),
         nameof(Models.BasicPwdlog),
         nameof(Models.BasicChecklogintimeSendMailLog),
+        nameof(Models.BasicLogoutlog),
     };
 
     private int _saveDepth;

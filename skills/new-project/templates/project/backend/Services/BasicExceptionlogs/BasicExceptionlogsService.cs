@@ -20,13 +20,13 @@ public class BasicExceptionlogsService(
     private const int ExceptionTypeMaxLength = 200;
     private const int UsernameMaxLength = 50;
 
-    public async Task WriteAsync(Exception exception, string methodName, string? username = null, string? message = null)
+    public async Task<long?> WriteAsync(Exception exception, string methodName, string? username = null, string? message = null)
     {
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.BasicExceptionlog.Add(new BasicExceptionlog
+            var log = new BasicExceptionlog
             {
                 ExceptionType = Truncate(exception.GetType().FullName ?? exception.GetType().Name, ExceptionTypeMaxLength),
                 MethodName = Truncate(methodName, MethodNameMaxLength),
@@ -34,12 +34,15 @@ public class BasicExceptionlogsService(
                 StackTrace = BuildStackTrace(exception, includeInnerMessage: message is null),
                 Username = username is null ? null : Truncate(username, UsernameMaxLength),
                 CreatedAt = DateTime.Now,
-            });
+            };
+            db.BasicExceptionlog.Add(log);
             await db.SaveChangesAsync();
+            return log.Id;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "寫入系統錯誤紀錄失敗：{MethodName}", methodName);
+            return null;
         }
     }
 
@@ -69,7 +72,7 @@ public class BasicExceptionlogsService(
                 var content = new StringBuilder();
                 foreach (var log in group)
                 {
-                    content.AppendLine($"==== {log.CreatedAt:yyyy-MM-dd HH:mm:ss.fff}　帳號：{log.Username ?? "-"}");
+                    content.AppendLine($"==== {log.CreatedAt:yyyy-MM-dd HH:mm:ss.fff}　編號：{log.Id}　帳號：{log.Username ?? "-"}");
                     content.AppendLine($"類別：{log.ExceptionType}");
                     content.AppendLine($"訊息：{log.Message}");
                     content.AppendLine(log.StackTrace ?? string.Empty);

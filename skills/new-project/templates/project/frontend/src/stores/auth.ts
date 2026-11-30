@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { get } from '@/api/http'
+import { get, post } from '@/api/http'
 
 /** 目前登入者（權限取自後端資料庫） */
 export interface CurrentBasicUser {
@@ -84,6 +84,22 @@ export const useAuthStore = defineStore('auth', () => {
     writeStorage(null)
   }
 
+  /**
+   * 登出：先由後端撤銷目前的 Token，再清除前端登入狀態。
+   * 呼叫失敗（如無法連線）時錯誤訊息已由 interceptor 顯示，仍清除前端狀態讓使用者離開；Token 會於到期後失效
+   */
+  async function logout() {
+    try {
+      if (checkLoggedIn()) {
+        await post('/auth/logout')
+      }
+    } catch {
+      // 錯誤訊息已由 interceptor 顯示，登出流程繼續
+    } finally {
+      clear()
+    }
+  }
+
   /** 由後端重新取得登入者與權限 */
   async function refresh() {
     const response = await get<CurrentBasicUser>('/auth/me')
@@ -105,6 +121,7 @@ export const useAuthStore = defineStore('auth', () => {
     hasBasicPermission,
     setLogin,
     clear,
+    logout,
     refresh,
   }
 })

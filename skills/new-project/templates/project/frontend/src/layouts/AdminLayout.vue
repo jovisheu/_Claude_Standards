@@ -27,7 +27,7 @@ watch(
 
 async function logout() {
   if (!(await message.confirm('確定要登出嗎？'))) return
-  auth.clear()
+  await auth.logout()
   await router.push({ name: 'login' })
 }
 </script>

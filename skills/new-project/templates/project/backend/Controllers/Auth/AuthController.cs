@@ -1,5 +1,6 @@
 using backend.DTOs;
 using backend.DTOs.Auth;
+using backend.Exceptions;
 using backend.Extensions;
 using backend.Services.Auth;
 using backend.Services.Captcha;
@@ -66,6 +67,19 @@ public class AuthController(IAuthService authService, ICaptchaService captchaSer
     {
         await authService.ResetPasswordAsync(request);
         return Ok(ApiResponse.Ok("密碼已重設，請以新密碼重新登入"));
+    }
+
+    /// <summary>登出：於伺服器端撤銷目前的 JWT，之後以同一 Token 呼叫 API 一律回 401</summary>
+    [HttpPost("logout")]
+    [Authorize]
+    public async Task<ActionResult<ApiResponse>> Logout()
+    {
+        var tokenInfo = User.FindTokenInfo()
+            ?? throw new BusinessException("登入已逾時，請重新登入", StatusCodes.Status401Unauthorized);
+        var username = User.GetBasicUsername()
+            ?? throw new BusinessException("登入已逾時，請重新登入", StatusCodes.Status401Unauthorized);
+        await authService.LogoutAsync(username, tokenInfo.Jti, tokenInfo.ExpiresAt);
+        return Ok(ApiResponse.Ok("已登出"));
     }
 
     /// <summary>目前登入者與權限（查資料庫）</summary>

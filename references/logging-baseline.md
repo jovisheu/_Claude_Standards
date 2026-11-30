@@ -9,7 +9,7 @@
 ## 系統錯誤紀錄（BasicExceptionlog）
 
 * 後端錯誤（全域 Middleware 擷取的未處理例外、背景作業失敗）除寫入 `ILogger` 外，一律寫入 `BasicExceptionlog`：例外類別、MethodName（Controller 與方法名稱，如 `BasicUsersController.Create`）、錯誤訊息、StackTrace、登入者帳號（未登入或背景作業為 null）、時間；`BusinessException` 不記錄。
-* 統一呼叫 `IBasicExceptionlogsService.WriteAsync`：另建 DbContext 寫入（不沿用請求中可能含失敗變更的 DbContext），寫入失敗只寫 `ILogger`、不再丟出例外；例外訊息可能含個資時（如郵件寄送）以參數取代訊息。
+* 統一呼叫 `IBasicExceptionlogsService.WriteAsync`：另建 DbContext 寫入（不沿用請求中可能含失敗變更的 DbContext），寫入失敗只寫 `ILogger`、不再丟出例外；例外訊息可能含個資時（如郵件寄送）以參數取代訊息。回傳寫入的紀錄編號（`Id`，失敗為 null），全域例外處理以此回應「系統錯誤：{Id}」，使用者回報編號即可查到該筆紀錄；轉存 txt 的每筆標題含「編號：{Id}」，轉存刪除後仍可查詢。
 * 保留天數為 `appsettings.json` 的 `BasicExceptionlog:RetentionDays`（預設 30）。背景服務於啟動時與之後每天一次，將 `CreatedAt` 早於「今天 - 保留天數」的紀錄轉存為 `網站目錄\Logs\Exception\YYYY\MM\DD\{MethodName}.txt`（日期為錯誤發生日，同檔附加），寫檔成功才刪除資料庫紀錄；MethodName 作為檔名前須移除不合法字元。
 
 ## 系統異動歷程（BasicSyslog）
@@ -26,7 +26,7 @@
   * 例外二：`EF.IsDesignTime`（`dotnet ef` 執行 Migration）時不檢查。
   * 三個類別皆以 Scoped 註冊，與 AppDbContext 同一範圍（`AddDbContext((sp, options) => ...AddInterceptors(...))`）。
 * 一次存檔一筆歷程：全部為新增記 `C`、全部為刪除記 `D`，其餘記 `U`；異動前後資料格式為 `[{ "Table": 資料表, "Data": { 欄位: 值 } }]`，含關聯表的異動，時間格式 `yyyy-MM-dd HH:mm:ss.fff`（回傳前端時去除毫秒）。
-* 不記錄系統紀錄表（`BasicSyslog`、`BasicExceptionlog`、`BasicLoginErrlog`、`BasicPwdlog`、`BasicChecklogintimeSendMailLog`，清單在 `BasicSyslogSaveTracker.LogTables`）；其餘資料表的新增、刪除與任何欄位的修改皆記錄，含只異動機密欄位（如申請忘記密碼）。
+* 不記錄系統紀錄表（`BasicSyslog`、`BasicExceptionlog`、`BasicLoginErrlog`、`BasicPwdlog`、`BasicChecklogintimeSendMailLog`、`BasicLogoutlog`，清單在 `BasicSyslogSaveTracker.LogTables`）；其餘資料表的新增、刪除與任何欄位的修改皆記錄，含只異動機密欄位（如申請忘記密碼）。
 * 機密欄位列於攔截器的 `MaskedProperties`，值以 `***` 遮蔽：null 仍記為 null（可看出設定或清除）；異動後的值有變更時記為 `***（已變更）`，歷程查詢才會列出該欄位。
 * 保留天數為 `appsettings.json` 的 `BasicSyslog:RetentionDays`（預設 30）。寫入歷程前先檢查是否有 `CreatedAt` 早於「今天 - 保留天數」的紀錄，有則轉存為 `網站目錄\Logs\Syslog\YYYY\MM\DD\{MethodName}.txt`（日期為異動發生日，同檔附加），寫檔成功才刪除資料庫紀錄；同一天確認過即以記憶體標記略過，同一時間只允許一個轉存。轉存失敗寫入 `BasicExceptionlog`、10 分鐘後再試，不影響使用者的異動。
 

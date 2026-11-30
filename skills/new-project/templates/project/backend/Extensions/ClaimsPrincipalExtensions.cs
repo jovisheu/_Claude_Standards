@@ -17,6 +17,20 @@ public static class ClaimsPrincipalExtensions
         return int.TryParse(value, out var id) ? id : null;
     }
 
+    /// <summary>取得目前 JWT 的識別碼（jti）與到期時間（本地時間）；缺少任一項時為 null</summary>
+    public static (string Jti, DateTime ExpiresAt)? FindTokenInfo(this ClaimsPrincipal user)
+    {
+        var jti = user.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+        var exp = user.FindFirst(JwtRegisteredClaimNames.Exp)?.Value;
+        if (string.IsNullOrEmpty(jti) || !long.TryParse(exp, out var seconds))
+        {
+            return null;
+        }
+
+        // exp 為 Unix 秒數，轉為伺服器本地時間後存入資料庫
+        return (jti, DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime);
+    }
+
     /// <summary>取得登入者帳號（JWT unique_name）</summary>
     public static string? GetBasicUsername(this ClaimsPrincipal user)
         => user.Identity?.IsAuthenticated == true ? user.FindFirst(JwtRegisteredClaimNames.UniqueName)?.Value : null;

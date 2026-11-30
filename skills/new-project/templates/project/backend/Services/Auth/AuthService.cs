@@ -188,6 +188,24 @@ public class AuthService(
         };
     }
 
+    public async Task LogoutAsync(string username, string jti, DateTime expiresAt)
+    {
+        var now = DateTime.Now;
+
+        // 已到期的 Token 本身就無法通過驗證，紀錄可一併刪除（系統紀錄表，不寫入異動歷程）
+        var expired = await db.BasicLogoutlog.Where(x => x.ExpiresAt < now).ToListAsync();
+        db.BasicLogoutlog.RemoveRange(expired);
+
+        // 重複登出同一個 Token 時不重複寫入
+        if (!await db.BasicLogoutlog.AnyAsync(x => x.Jti == jti))
+        {
+            db.BasicLogoutlog.Add(new BasicLogoutlog { Username = username, Jti = jti, ExpiresAt = expiresAt, CreatedAt = now });
+        }
+
+        await db.SaveChangesAsync();
+        logger.LogInformation("使用者登出：{Username}", username);
+    }
+
     /// <summary>
     /// 以「最後一次錯誤前 N 分鐘內」的錯誤次數判斷是否鎖定，鎖定時間自最後一次錯誤起算；回傳剩餘分鐘數（未鎖定為 0）
     /// </summary>

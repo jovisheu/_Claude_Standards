@@ -71,7 +71,8 @@
    * 登入端點須有速率限制與錯誤次數鎖定；帳號或密碼錯誤時統一回應「帳號或密碼錯誤」，不得透露帳號是否存在。
    * 設定密碼一律呼叫同一個方法，不得各自實作；嚴禁以 Email 寄送密碼。
    * 密碼到期前 `Security:Password:ChecklogintimeSendMailDay` 天起每日寄送即將到期通知，當日已寄送即不再寄送（紀錄於 `BasicChecklogintimeSendMailLog`）。
-   * 錯誤次數鎖定、密碼規則、逾期變更、到期通知、忘記密碼、前端登入狀態的實作細節見 `D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\references\auth-baseline.md`；**建立或修改這些功能前須先讀該檔**。
+   * 登出須於後端撤銷 JWT（記錄 `jti` 至 `BasicLogoutlog`），不可只清除前端儲存的 Token；登出後原 Token 一律回 401。
+   * 錯誤次數鎖定、密碼規則、逾期變更、到期通知、忘記密碼、登出、前端登入狀態的實作細節見 `D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\references\auth-baseline.md`；**建立或修改這些功能前須先讀該檔**。
 8. **軟體或資料完整性失效 (Software or Data Integrity Failures)**:
 
    * JWT 須驗證簽章、Issuer、Audience 與有效期限。
@@ -86,8 +87,8 @@
 10. **例外狀況處理不當 (Mishandling of Exceptional Conditions)**:
 
     * 伺服器內部 Exception 嚴禁將 StackTrace 或原始系統錯誤傳給前端。
-    * 所有例外必須經由全域 Middleware 擷取，回傳標準 `ApiResponse` 格式（如：`Status: false`, `Message: "系統發生異常，請聯繫管理員"`）。
-    * 可顯示給使用者的業務錯誤一律 `throw new BusinessException("訊息")`（可帶狀態碼，如越權為 403），由全域處理回傳其訊息；其他例外寫入 Log 與 `BasicExceptionlog`，對外只回通用訊息。
+    * 所有例外必須經由全域 Middleware 擷取，回傳標準 `ApiResponse` 格式（`Status: false`、HTTP 500、`Message: "系統錯誤：{BasicExceptionlog.Id}"`），只含紀錄編號，不含任何例外訊息；寫入紀錄失敗時改回 `"系統發生異常，請聯繫管理員"`。
+    * 可顯示給使用者的業務錯誤一律 `throw new BusinessException("訊息")`（可帶狀態碼，如越權為 403），由全域處理回傳其訊息；其他例外寫入 Log 與 `BasicExceptionlog`，對外只回上述含紀錄編號的訊息，管理員以編號查詢錯誤詳情。
     * 嚴禁吞掉例外後繼續執行。
 
 ## 後端架構與目錄規範 (Backend Structure)
@@ -106,7 +107,7 @@
 | `Exceptions/BusinessException.cs` | 可顯示給使用者的業務錯誤 |
 | `Extensions/` | 擴充方法（如 `User.GetBasicUserId()`）；Middleware、授權處理器、驗證屬性等橫切元件也放這裡，不另建 `Middleware/` 等資料夾 |
 
-**基本資料表（驗證、權限與系統紀錄）：** 各專案共用 `BasicUser`、`BasicGroup`、`BasicPermission`、`BasicUserGroup`、`BasicGroupPermission`、`BasicLoginErrlog`、`BasicPwdlog`、`BasicChecklogintimeSendMailLog`、`BasicExceptionlog`、`BasicSyslog`，名稱與欄位維持一致；欄位與種子定義見 `references/basic-tables.md`，既有專案以專案內的 `Models/` 為準。系統資料表以 `Basic` 前置，業務資料表不可用 `Basic` 開頭。
+**基本資料表（驗證、權限與系統紀錄）：** 各專案共用 `BasicUser`、`BasicGroup`、`BasicPermission`、`BasicUserGroup`、`BasicGroupPermission`、`BasicLoginErrlog`、`BasicPwdlog`、`BasicChecklogintimeSendMailLog`、`BasicLogoutlog`、`BasicExceptionlog`、`BasicSyslog`，名稱與欄位維持一致；欄位與種子定義見 `references/basic-tables.md`，既有專案以專案內的 `Models/` 為準。系統資料表以 `Basic` 前置，業務資料表不可用 `Basic` 開頭。
 
 **命名：一律以資料表名稱（單數 PascalCase）為基準**，以 `BasicUser` 為例：
 

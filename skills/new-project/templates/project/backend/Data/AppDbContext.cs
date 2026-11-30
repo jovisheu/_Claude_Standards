@@ -18,6 +18,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BasicLoginErrlog> BasicLoginErrlog => Set<BasicLoginErrlog>();
     public DbSet<BasicPwdlog> BasicPwdlog => Set<BasicPwdlog>();
     public DbSet<BasicChecklogintimeSendMailLog> BasicChecklogintimeSendMailLog => Set<BasicChecklogintimeSendMailLog>();
+    public DbSet<BasicLogoutlog> BasicLogoutlog => Set<BasicLogoutlog>();
     public DbSet<BasicExceptionlog> BasicExceptionlog => Set<BasicExceptionlog>();
     public DbSet<BasicSyslog> BasicSyslog => Set<BasicSyslog>();
 
@@ -118,6 +119,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Email).HasMaxLength(256).IsRequired().HasComment("寄送時的電子郵件");
             e.Property(x => x.CreatedAt).HasComment("寄送時間");
             e.HasIndex(x => new { x.Username, x.CreatedAt });
+        });
+
+        modelBuilder.Entity<BasicLogoutlog>(e =>
+        {
+            e.ToTable("BasicLogoutlog", t => t.HasComment("登出紀錄（用於撤銷已登出的 JWT）"));
+            e.Property(x => x.Id).HasComment("流水號");
+            e.Property(x => x.Username).HasMaxLength(50).IsRequired().HasComment("帳號");
+            e.Property(x => x.Jti).HasMaxLength(64).IsRequired().HasComment("已撤銷 JWT 的識別碼（jti）");
+            e.Property(x => x.ExpiresAt).HasComment("JWT 到期時間（之後即可刪除本筆紀錄）");
+            e.Property(x => x.CreatedAt).HasComment("登出時間");
+            e.HasIndex(x => x.Jti).IsUnique();
+            e.HasIndex(x => x.ExpiresAt);
         });
 
         modelBuilder.Entity<BasicExceptionlog>(e =>

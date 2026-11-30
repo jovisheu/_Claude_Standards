@@ -160,21 +160,24 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         options.Events = new JwtBearerEvents
         {
-            // 停用、已刪除或密碼已變更（安全戳記不符）的使用者，即使 Token 未過期也視為未登入（回 401，前端導回登入頁）
+            // 停用、已刪除、密碼已變更（安全戳記不符）或已登出（jti 已撤銷）的 Token，即使未過期也視為未登入（回 401，前端導回登入頁）
             OnTokenValidated = async context =>
             {
                 var basicUserId = context.Principal?.FindBasicUserId();
+                var jti = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                var passwordHash = basicUserId is null
+
+                // 沒有 jti 的 Token 無法撤銷，一律拒絕（fail closed）；使用者狀態與撤銷狀態以同一次查詢取得
+                var current = basicUserId is null || string.IsNullOrEmpty(jti)
                     ? null
                     : await db.BasicUser.AsNoTracking()
                         .Where(u => u.Id == basicUserId && u.IsActive)
-                        .Select(u => u.PasswordHash)
+                        .Select(u => new { u.PasswordHash, Revoked = db.BasicLogoutlog.Any(l => l.Jti == jti) })
                         .FirstOrDefaultAsync();
                 var securityStamp = context.Principal?.FindFirst(TokenService.SecurityStampClaim)?.Value;
-                if (passwordHash is null || !TokenService.IsSecurityStampValid(passwordHash, securityStamp))
+                if (current is null || current.Revoked || !TokenService.IsSecurityStampValid(current.PasswordHash, securityStamp))
                 {
-                    context.Fail("使用者不存在、已停用或密碼已變更");
+                    context.Fail("使用者不存在、已停用、密碼已變更或已登出");
                 }
             },
             OnChallenge = async context =>
