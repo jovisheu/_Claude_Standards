@@ -23,7 +23,8 @@
 | `scripts/pentest-smoke.js` | 滲透驗證腳本（黑箱，預設不寫入資料）：端點取自 Swagger，驗證未登入 401、訪客寫入 403、無權限帳號讀取 403、異常輸入不洩漏 SQL／堆疊／路徑且不回 500、字串欄位拒絕 HTML、登出後原 Token 回 401；只允許 `localhost`；任一項失敗時結束代碼為 1 | `pentest-check` 第 3 節；用法見腳本開頭 |
 | `hooks/test/` | 刻意違規的測試樣本（每條規則各一例；`Migrations/` 為 `check-migration.js` 的樣本） | 修改檢查腳本後以 `node hooks/check-standards.js hooks/test` 確認每條規則仍能抓到，再以 `node hooks/check-standards.js skills/new-project/templates/project` 確認範本沒有誤判 |
 | `skills/new-project/templates/project/` | 新專案範本（後端、前端、UI 樣式），專案特有值以 `__名稱__` 佔位符表示 | `new-project` 複製建立專案 |
-| `skills/new-project/templates/keygen/` | 產生 AES 金鑰／IV、JWT 金鑰、管理員密碼雜湊的一次性工具 | `new-project` 複製到 scratchpad 執行 |
+| `skills/new-project/templates/keygen/` | 產生預設管理員、一般使用者密碼雜湊的一次性工具（機密值改由專案 `Secrets/Protect-Secrets.ps1` 產生） | `new-project` 複製到 scratchpad 執行 |
+| `skills/new-project/templates/project/Secrets/` | 專案機密設定：`Protect-Secrets.ps1`（DPAPI 產生／驗證 `secrets.json`，UTF-8 with BOM）、`README.md`（開發、正式機與移轉步驟）；entropy 與設定鍵須與範本 `backend/Extensions/SecretStore.cs` 一致 | `new-project` 隨範本複製；`secrets.json` 由使用者人工執行腳本產生 |
 | `_Project_Info/Project_Info.txt` | 新專案的答案卷（專案名稱、用途必填，其餘選填） | 只在 `new-project` 建立專案時 |
 | `_Project_Info/DB_DefaultConnection.txt` | 預設資料庫連線字串（明文密碼） | 只在 `new-project` 建立專案時 |
 | `_Project_Info/SendMail_Info.txt` | 預設寄信設定（明文密碼） | 只在 `new-project` 建立專案時 |

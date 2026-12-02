@@ -52,7 +52,8 @@
    * 安全用途亂數一律使用 `RandomNumberGenerator`，嚴禁 `System.Random`。
    * 一次性 token（如重設密碼連結）資料庫只存雜湊（高熵亂數可用 SHA-256），不存 token 本身。
    * 正式環境須使用 HTTPS；機密不得以明文存於版控，Base64 不視為加密。
-   * 機密（連線字串、JWT 金鑰、SMTP 密碼）以 AES-256 加密後存於 `appsettings.json`，啟動時解密（金鑰 `AES256Key`、IV `AES256IV` 每個專案各自隨機產生，不跨專案共用）。
+   * 機密（連線字串、JWT 金鑰、SMTP 密碼）以 Windows DPAPI（LocalMachine）加密存於 `secrets.json`，由專案的 `Secrets/Protect-Secrets.ps1` 在執行網站的主機上人工產生（只能在該主機解密、不進版控）；`appsettings*.json` 的機密欄位一律為空字串，以 `SecretsFile` 指向機密檔，啟動時解密，缺少或無法解密即拒絕啟動。
+   * 正式機的機密檔須放在網站資料夾外（預設 `D:\Secrets\<專案名稱>\`）並以 ACL 限制只有應用程式集區帳號可讀；網站移轉時將 `Secrets/` 搬到新主機的網站資料夾外重新產生，並調整 `SecretsFile`，不可複製其他主機的 `secrets.json`。
    * 前端 `VITE_` 開頭的變數會被打包進 JS，`.env` 只能放非機密設定；個人設定放 `.env.local`。
 5. **注入 (Injection)**:
 

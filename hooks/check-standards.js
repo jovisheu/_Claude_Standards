@@ -36,7 +36,7 @@ const RULES = [
   { test: f => f.endsWith('.vue'), pattern: /\bv-html\b/, message: '使用 v-html；不可信來源資料一律以 {{ }} 輸出。' },
   { test: f => f.endsWith('.csproj'), pattern: /Version="[^"]*\*[^"]*"/, message: '.csproj 使用浮動版本；須寫明確版本號。' },
   { test: f => f === 'package.json', pattern: /"[^"]+"\s*:\s*"[\^~]/, message: 'package.json 使用浮動版本（^ 或 ~）；須以 --save-exact 寫明確版本。' },
-  { test: f => /^appsettings(\..+)?\.json$/.test(f), pattern: /"[^"]*\b(Server|Data Source|Password|Pwd)\s*=/i, message: 'appsettings 含明文連線字串；機密須以 AES-256 加密後存放。' },
+  { test: f => /^appsettings(\..+)?\.json$/.test(f), pattern: /"[^"]*\b(Server|Data Source|Password|Pwd)\s*=/i, message: 'appsettings 含明文連線字串；機密須存於 SecretsFile 指向的 DPAPI 機密檔（Secrets/Protect-Secrets.ps1），appsettings 的機密欄位維持空字串。' },
   { test: isConfig, pattern: /\b(Server|Data Source|Password|Pwd)\s*=\s*[^;"\s]/i, message: '.config 含明文連線字串或密碼；機密不得以明文或 Base64 存放，須加密並限制檔案權限。' },
   { test: isFront, pattern: /\.(innerHTML|outerHTML)\s*=(?!=)|\binsertAdjacentHTML\(|\bdocument\.write(ln)?\(/, message: '直接寫入 HTML（innerHTML／outerHTML／insertAdjacentHTML／document.write）；不可信資料須以 textContent 或 {{ }} 輸出（儲存型 XSS）。' },
   { test: isFront, pattern: /window\.open\(\s*['"`]\//, message: 'window.open 寫死根路徑；站內路徑須以 import.meta.env.BASE_URL 組成。' },

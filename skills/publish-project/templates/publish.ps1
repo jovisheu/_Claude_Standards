@@ -272,6 +272,6 @@ Write-Host "  SBOM：$sbomDir\${sbomPrefix}_*.cdx.json"
 Write-Host "  耗時：$([math]::Round($stopwatch.Elapsed.TotalSeconds)) 秒"
 Write-Host ''
 Write-Host '後續：先清空 IIS 應用程式目錄（保留 Logs 目錄），再複製輸出目錄內容（應用程式名稱須與部署子路徑一致）。' -ForegroundColor Yellow
-Write-Host '注意：輸出包含 appsettings.json，覆蓋前請確認正式環境的加密設定值與網址。' -ForegroundColor Yellow
+Write-Host '注意：輸出包含 appsettings.json，覆蓋前請確認正式環境的 SecretsFile 路徑與網址（機密檔須在正式機以 Secrets\Protect-Secrets.ps1 產生）。' -ForegroundColor Yellow
 Write-Host '注意：本腳本只以 npm audit 與 dotnet 內建檢查卡控，上線前請另以 SBOM 掃描工具（如 OSV-Scanner、Grype、Dependency-Track）掃描上述 SBOM。' -ForegroundColor Yellow
 if ($toolUpdateNotice) { Write-Host "注意：$toolUpdateNotice" -ForegroundColor Yellow }

@@ -17,6 +17,7 @@ __PROJECT_PURPOSE__
 | `frontend/` | Vite + Vue 3 + TypeScript + Pinia + Axios + Tailwind CSS v4 |
 | `frontend/src/views/[Feature]/` | 功能資料夾（`Index.vue`、`api.ts`、`types.ts`、`routes.ts`、`components/`）；`routes.ts` 的 `meta.menu` 產生側邊選單與首頁功能卡片 |
 | `frontend/src/router/featureRoutes.ts` | 自動載入各功能的 `routes.ts`（新增功能不需修改 router 與選單） |
+| `Secrets/` | 機密設定：`Protect-Secrets.ps1`（產生／驗證 `secrets.json`）、`README.md`（操作說明）；`secrets.json` 不進版控 |
 | `publish.ps1` | 一鍵發佈腳本（UTF-8 with BOM） |
 | `dotnet-tools.json` | 鎖定 CycloneDX 工具版本（發佈時產生 SBOM） |
 
@@ -43,13 +44,11 @@ npm run dev --prefix frontend
 
 ## 專案特有設定
 
-- **機密加密**：`appsettings.json` 的 `ConnectionStrings:DefaultConnection`、`Jwt:Key`、`Smtp:Password` 以本專案 `AES256Key`／`AES256IV` 加密。更換時以下列指令產生加密值（讀取輸出目錄的 `appsettings.json`，須先 build）：
-
-  ```bash
-  dotnet run --project backend -- encrypt "<明文>"
-  ```
-
-- **連線字串**含 `TrustServerCertificate=True`（本機 SQL Server 使用自簽憑證）；正式環境若有受信任憑證可移除後重新加密。
+- **機密設定（DPAPI）**：`ConnectionStrings:DefaultConnection`、`Jwt:Key`、`Smtp:Password` 存於 `secrets.json`，以 Windows DPAPI（LocalMachine，entropy 為專案名稱）加密，只能在產生它的主機解密；`appsettings*.json` 的這三個欄位一律為空字串（有值即拒絕啟動）。
+  - 路徑由 `SecretsFile` 指定：開發為 `appsettings.Development.json` 的 `..\Secrets\secrets.json`，正式為 `appsettings.json` 的 `D:\Secrets\__PROJECT_NAME__\secrets.json`。找不到、缺少必要值或無法解密時拒絕啟動。
+  - 以 `Secrets\Protect-Secrets.ps1` 人工產生與更新（輸入不顯示、Enter 保留既有值、JWT 金鑰自動產生），`-Verify` 確認可解密；操作細節見 `Secrets\README.md`。clone 後須先在本機執行一次才能啟動。
+  - **網站移轉或部署到新主機**：須將 `Secrets\` 資料夾（腳本與說明，不含 `secrets.json`）搬移到網站資料夾外（預設 `D:\Secrets\__PROJECT_NAME__\`），在該主機以系統管理員身分加 `-AppPoolName "<集區名稱>"` 重新產生 `secrets.json`（限制只有集區帳號可讀）；存放路徑不同時調整 `appsettings.json` 的 `SecretsFile`，再重新啟動網站。不可複製其他主機的 `secrets.json`。
+- **連線字串**含 `TrustServerCertificate=True`（本機 SQL Server 使用自簽憑證）；正式環境若有受信任憑證可移除後以腳本重新輸入。
 - **安全參數**皆在 `appsettings.json` 的 `Security` 區段（錯誤鎖定、密碼規則與期限、重設連結時效、速率限制、驗證碼），前端提示數值由 `GET /api/auth/options` 取得。
 - **前端網址**：`App:FrontendUrl` 用於組成重設密碼連結（含部署子路徑）。Production 為 `__FRONTEND_URL__`，Development 覆寫為 `http://localhost:5173`；正式網址確定後修改 `appsettings.json`。
 - **SMTP**：以 MailKit 寄送（465 為隱含 TLS，其餘 SSL 連線用 STARTTLS）；`Smtp:Enabled = false` 時郵件改寫入 `backend/MailPickup/`（`.eml`，已排除於版控）。
@@ -70,7 +69,8 @@ npm run dev --prefix frontend
 ## 待辦
 
 - [ ] 確定正式網址後更新 `App:FrontendUrl`（未更新時，重設密碼信中的連結只能在伺服器本機開啟）。
-- [ ] 確認正式環境的 SMTP、速率限制、鎖定等參數；正式環境另有金鑰時，以該環境的金鑰重新產生加密值。
+- [ ] 確認正式環境的 SMTP、速率限制、鎖定等參數。
+- [ ] 正式機：將 `Secrets\` 搬到網站資料夾外（預設 `D:\Secrets\__PROJECT_NAME__\`），以 `-AppPoolName` 產生 `secrets.json` 並 `-Verify`；路徑不同時調整 `SecretsFile`。
 - [ ] 正式環境 IIS 綁定 HTTPS 憑證。
 - [ ] IIS 設定讓背景服務（密碼即將到期通知、錯誤紀錄轉存、忘記密碼寄信）持續執行；預設閒置 20 分鐘會關閉程序，背景服務隨之停止：
   - 應用程式集區「啟動模式」設為 `AlwaysRunning`。

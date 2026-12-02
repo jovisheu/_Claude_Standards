@@ -18,43 +18,19 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
-// 工具模式：dotnet run -- encrypt "<明文>"，以輸出目錄 appsettings.json 的 AES256Key／AES256IV 產生加密值
-if (args.Length >= 1 && args[0] == "encrypt")
-{
-    if (args.Length < 2 || string.IsNullOrEmpty(args[1]))
-    {
-        Console.Error.WriteLine("用法：dotnet run -- encrypt \"<明文>\"");
-        return 1;
-    }
-
-    var toolConfiguration = new ConfigurationBuilder()
-        .SetBasePath(AppContext.BaseDirectory)
-        .AddJsonFile("appsettings.json", optional: false)
-        .Build();
-    var (toolKey, toolIv) = ConfigEncryption.ReadKey(toolConfiguration);
-    Console.WriteLine(ConfigEncryption.Encrypt(args[1], toolKey, toolIv));
-    return 0;
-}
-
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
 
-// 機密設定於註冊服務前解密，只存於區域變數（不寫回 IConfiguration，避免設定檔重新載入時還原成加密值）
-var (aesKey, aesIv) = ConfigEncryption.ReadKey(configuration);
-string DecryptSetting(string name)
+// 機密設定（DPAPI，僅支援 Windows）於註冊服務前自 SecretsFile 讀取並解密，只存於區域變數，不寫回 IConfiguration
+if (!OperatingSystem.IsWindows())
 {
-    var cipherText = configuration[name];
-    if (string.IsNullOrEmpty(cipherText))
-    {
-        throw new InvalidOperationException($"缺少設定值 {name}");
-    }
-
-    return ConfigEncryption.Decrypt(cipherText, aesKey, aesIv, name);
+    throw new PlatformNotSupportedException("機密設定使用 Windows DPAPI，僅支援於 Windows 執行");
 }
 
-var connectionString = DecryptSetting("ConnectionStrings:DefaultConnection");
-var jwtKey = DecryptSetting("Jwt:Key");
-var smtpPassword = string.IsNullOrEmpty(configuration["Smtp:Password"]) ? string.Empty : DecryptSetting("Smtp:Password");
+var secrets = SecretStore.Load(configuration, builder.Environment.ContentRootPath);
+var connectionString = secrets.ConnectionString;
+var jwtKey = secrets.JwtKey;
+var smtpPassword = secrets.SmtpPassword;
 
 var jwtSettings = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
 var securitySettings = configuration.GetSection(SecuritySettings.SectionName).Get<SecuritySettings>() ?? new SecuritySettings();

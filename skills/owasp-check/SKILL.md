@@ -47,7 +47,7 @@ node D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\hooks\check-standards.js <�
 | 注入 | `FromSqlRaw\|ExecuteSqlRaw\|SqlCommand` | 是否以字串串接（`+`）組 SQL（插值已由腳本檢查） |
 | 注入 | Log 內 `+` 串接 | Log Forging，應改結構化參數（插值已由腳本檢查） |
 | 注入 | `Process.Start\|Path.Combine` 搭配使用者輸入 | 指令／路徑注入 |
-| 加密 | `appsettings*.json` 中的 `Password\|Key\|Secret\|pwd\|ConnectionStrings` | 連線字串、`Jwt:Key`、`Smtp:Password` 須為 AES 加密值（可直接讀出即為明文）；`AES256Key` 不可與其他專案相同 |
+| 加密 | `appsettings*.json` 中的 `Password\|Key\|Secret\|pwd\|ConnectionStrings` | `appsettings*.json` 的連線字串、`Jwt:Key`、`Smtp:Password` 須為空字串，實際值存於 `SecretsFile` 指向的 DPAPI 機密檔（值為 `DPAPI:` 開頭）；`.gitignore` 須排除 `Secrets/secrets.json`；仍用舊式 AES（`appsettings` 含 `AES256Key`，金鑰與密文同檔）列為不符合，建議改為 DPAPI |
 | 身分驗證 | 種子資料（`HasData`）中的預設管理員與預設一般使用者 | 只存雜湊、不含明文密碼，且有對應的 `BasicPwdlog`（建立日期為建立專案當日；首次登入不強制變更）；一般使用者只屬訪客群組、僅有 `*.read` 權限。一般使用者初始密碼為已知值，正式環境仍啟用且未變更密碼時列為待辦（專案 CLAUDE.md 已記錄） |
 | 存取控制 | `WithOrigins` | CORS 白名單範圍 |
 | 存取控制 | `\[AllowAnonymous\]` | 逐一確認確實需要開放 |

@@ -23,11 +23,11 @@ disable-model-invocation: true
 1. **工作目錄須已 commit：** 先執行 `git status`。有未 commit 的變更時，停下來詢問使用者是否先 commit，不可直接發佈（發佈結果要能對應到確切的 commit）。
    - 例外：`new-project` 建立完成後依本流程發佈一次僅供驗證（新專案尚未 commit），由 `new-project` 第 5 節說明略過此項；正式部署前仍須 commit 後重新發佈。
 2. **檢查後端 `appsettings.json`（輸出會包含此檔）：** 只列出問題請使用者確認，**不自行改動設定值**。
-   - 機密（連線字串、JWT 金鑰、SMTP 密碼）須為 AES-256 加密值，不可為明文或僅 Base64 編碼；JWT 金鑰不可為範例值。
-   - `AES256Key`、`AES256IV` 須為本專案自己的值，不可沿用其他專案。
+   - 機密（`ConnectionStrings:DefaultConnection`、`Jwt:Key`、`Smtp:Password`）須為空字串，實際值存於 `SecretsFile` 指向的 DPAPI 機密檔（有值時網站會拒絕啟動）；`SecretsFile` 須為網站資料夾外的絕對路徑（預設 `D:\Secrets\<專案名稱>\secrets.json`）。
+   - 專案仍使用舊式 AES 加密（`appsettings.json` 含 `AES256Key`）時，列為待改善：金鑰與密文同檔，等同未加密，建議改為 DPAPI（比照 new-project 範本的 `Secrets/` 與 `Extensions/SecretStore.cs`）。
    - 前端網址（忘記密碼連結等）須為正式環境外部可連線的網址（含子路徑），不可是 `localhost`，否則信中的連結只有在伺服器本機才打得開。
    - SMTP、速率限制、鎖定等參數是否為正式環境的值。
-   - 若正式環境另外保留了自己的 `appsettings.json`，提醒使用者比對本次新增或移除的設定鍵；正式環境的加密值須以該環境的 `AES256Key`／`AES256IV` 產生（`dotnet run -- encrypt "<明文>"`）。
+   - 若正式環境另外保留了自己的 `appsettings.json`，提醒使用者比對本次新增或移除的設定鍵。
 3. **前端部署子路徑：** 確認 `frontend/.env` 的 `VITE_APP_BASE` 與 IIS 應用程式名稱一致（預設 `/<專案名稱>/`，以 `/` 開頭與結尾；部署在站台根目錄時為 `/`）。未設定時詢問使用者，不可直接以根目錄發佈。
    - `vite.config.ts` 只在建置時套用 `VITE_APP_BASE`（開發固定 `/`）；router、Axios 須以 `import.meta.env.BASE_URL` 組路徑。後端由 IIS 自動設定 `PathBase`。
 4. 建議先執行 `/owasp-check`，有已知弱點的套件不可上線。
@@ -67,6 +67,7 @@ disable-model-invocation: true
 - 部署為 IIS 子應用程式時，名稱須與 `VITE_APP_BASE` 一致。
 - **先清空 IIS 目錄再複製**，避免殘留舊 assets；**保留 `Logs\` 目錄**（系統錯誤紀錄轉存檔）。若正式環境保留自己的 `appsettings.json`，清空前先備份，複製後還原。
 - 應用程式集區帳號須有網站目錄 `Logs\` 的寫入權限（系統錯誤紀錄每日轉存）。
+- **機密檔（首次部署或移轉主機）**：將專案的 `Secrets\`（`Protect-Secrets.ps1`、`README.md`，不含 `secrets.json`）搬到網站資料夾外（預設 `D:\Secrets\<專案名稱>\`），在正式機以系統管理員身分執行 `Protect-Secrets.ps1 -AppPoolName "<集區名稱>"` 產生，再 `-Verify`；存放路徑不同時修改網站 `appsettings.json` 的 `SecretsFile`（發佈會覆蓋該檔，路徑不同的主機每次發佈後須確認）。不可複製開發機或其他主機的 `secrets.json`（DPAPI 只能在產生的主機解密）。
 - 應用程式集區的 `ASPNETCORE_ENVIRONMENT` 須為 `Production`（Swagger 關閉、啟用 HSTS 與 HTTPS 導向）。
 - 背景服務（密碼即將到期通知、錯誤紀錄轉存、忘記密碼佇列）須程序持續執行：IIS 預設閒置 20 分鐘即關閉程序（與 Session 無關），背景服務隨之停止，須設定應用程式集區「啟動模式」為 `AlwaysRunning`、「閒置逾時」為 `0`，站台「預先載入已啟用」為 `True`（需安裝 IIS 的 Application Initialization 功能）。程序會常駐佔用記憶體，同一主機有多個專案時一併評估。
 - 有 HTTPS 繫結時 HTTP 會自動導向 HTTPS；正式環境應設定 HTTPS 繫結。

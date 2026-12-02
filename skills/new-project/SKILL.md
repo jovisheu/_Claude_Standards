@@ -11,7 +11,7 @@ description: 依 _Claude_Standards 通用規範建立新的 .NET 10 + Vue 3 專�
 - **何時使用**：開始一個新系統時。先填好 `_Project_Info\Project_Info.txt`（專案名稱、用途必填）。
 - **不適用**：已存在的專案（新增功能用 `/add-feature`、發佈用 `/publish-project`）；目標目錄已有檔案或目標資料庫已有資料表時會停下詢問，不覆蓋。
 - **使用方式**：`/new-project`（設定全部取自 `_Project_Info` 與預設值；全部綠燈時不詢問直接建立）。
-- **產出**：`<存放路徑>\<專案名稱>\`（`backend/`、`frontend/`、`publish.ps1`、`dotnet-tools.json`、專案 `CLAUDE.md`）、已建表的資料庫、`publish/` 發佈結果與完成回報；git 已初始化但**不 commit**。
+- **產出**：`<存放路徑>\<專案名稱>\`（`backend/`、`frontend/`、`Secrets/`、`publish.ps1`、`dotnet-tools.json`、專案 `CLAUDE.md`）、已建表的資料庫、`publish/` 發佈結果與完成回報；git 已初始化但**不 commit**。
 
 規則來源：`D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\CLAUDE.md`、同目錄 `rules\` 下的 `backend-data.md`（異動歷程寫入、資料表與 Service 規則）與 `frontend-ui.md`（UI 慣例），以及 `D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\references\` 下的 `auth-baseline.md`（登入、密碼、忘記密碼、前端登入狀態）、`basic-tables.md`（基本資料表與種子）。先完整讀過這些檔案，建立的所有程式碼都須符合其中的技術棧、目錄結構、資安規範與 API 格式；不使用範本時另讀 `logging-baseline.md`（系統錯誤紀錄與異動歷程）。
 
@@ -51,6 +51,7 @@ sqlcmd -?            # 選用，用於確認資料庫連線與版本（SELECT SE
 - **全部綠燈**：不詢問、不等待回覆，直接進入第 3 節（不使用範本時改依 `no-template.md`）。開工時輸出一次「採用設定摘要」（各項採用值，含第 25 項建立方式，以及「將建立的資料表」，含第 23 項的業務資料表），明文密碼以 `***` 表示。
 - **任一紅燈**：只列出紅燈項目、原因與建議值詢問，綠燈項目不再列出；取得回覆後即開工，不再另外確認。
 - 建立過程中才出現的紅燈（如建置失敗、要覆蓋既有資料）同樣停下詢問；其餘步驟不中途詢問。
+- 例外：第 3 節第 4 步的機密檔由使用者人工執行 `Protect-Secrets.ps1` 產生，為固定的暫停點（不論燈號），等使用者回覆完成後再繼續。
 
 | 項目 | 紅燈條件 |
 | --- | --- |
@@ -74,7 +75,7 @@ sqlcmd -?            # 選用，用於確認資料庫連線與版本（SELECT SE
 4. 是否初始化 git — 預設：是，含 `.gitignore`
 
 ### 二、資料庫（MSSQL）
-5. 連線字串 — 預設：讀取 `D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\_Project_Info\DB_DefaultConnection.txt` 的 `DefaultConnection`（`<專案名稱>` 替換為第 1 項；含明文密碼，建立時以新專案的 AES 金鑰加密後寫入 `appsettings.json`）；檔案不存在時為紅燈，詢問第 6、7 項
+5. 連線字串 — 預設：讀取 `D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\_Project_Info\DB_DefaultConnection.txt` 的 `DefaultConnection`（`<專案名稱>` 替換為第 1 項；含明文密碼，由使用者以 `Secrets\Protect-Secrets.ps1` 輸入至 DPAPI 加密的 `secrets.json`，不寫入 `appsettings.json`，見第 3 節第 4 步）；檔案不存在時為紅燈，詢問第 6、7 項
 6. SQL Server 執行個體與資料庫名稱 — 預設：同第 5 項（資料庫 `<專案名稱>Db`）
 7. 驗證方式：Windows 整合驗證／SQL 帳密 — 預設：同第 5 項
 8. 建立後是否直接執行 Migration 建表 — 預設：是
@@ -102,7 +103,7 @@ sqlcmd -?            # 選用，用於確認資料庫連線與版本（SELECT SE
 系統錯誤紀錄與系統異動歷程的保留天數固定寫入 `BasicExceptionlog:RetentionDays = 30`、`BasicSyslog:RetentionDays = 30`，不列入詢問項目。
 
 ### 五、郵件（忘記密碼）
-17. SMTP：主機、Port、SSL、寄件者名稱與地址、帳密 — 預設：讀取 `D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\_Project_Info\SendMail_Info.txt`（`Smtp` 區段，`<專案名稱>` 替換為第 1 項；`Password` 為明文，建立時以新專案的 AES 金鑰加密後寫入 `appsettings.json`）；檔案不存在時先寫入本機檔案（`Enabled = false`）
+17. SMTP：主機、Port、SSL、寄件者名稱與地址、帳密 — 預設：讀取 `D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\_Project_Info\SendMail_Info.txt`（`Smtp` 區段，`<專案名稱>` 替換為第 1 項；`Password` 為明文，由使用者以 `Secrets\Protect-Secrets.ps1` 輸入，`appsettings.json` 的 `Password` 維持空字串）；檔案不存在時先寫入本機檔案（`Enabled = false`）
 18. 前端網址（重設連結取自設定檔，須含部署子路徑）— 預設：`http://localhost/<專案名稱>`；`Project_Info.txt` 的 `正式網址` 有填時一併寫入
 
 ### 六、部署
@@ -125,22 +126,20 @@ sqlcmd -?            # 選用，用於確認資料庫連線與版本（SELECT SE
 
 燈號判斷完成（全部綠燈，或紅燈已取得回覆）後依序建立，每完成一個階段簡短回報，不中途詢問。以下 `<範本>` 指 `D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\skills\new-project\templates`。
 
-範本已包含規範要求的所有基本功能與資安設定（JWT 驗證、預設 `[Authorize]`、權限查資料庫、全域例外處理與系統錯誤紀錄（`BasicExceptionlog` 寫入與每日轉存）、系統異動歷程（`BasicSyslog` 自動寫入與轉存）、各狀態碼的 `ApiResponse`、安全標頭、速率限制、驗證碼、AES 加密設定與 `encrypt` 工具模式、單一密碼設定方法、登出撤銷 JWT（`BasicLogoutlog`）、密碼即將到期通知（背景服務與 `BasicChecklogintimeSendMailLog`）、郵件範本、前端 interceptor 與登入狀態、部署子路徑、`web.config`），不需另外撰寫。
+範本已包含規範要求的所有基本功能與資安設定（JWT 驗證、預設 `[Authorize]`、權限查資料庫、全域例外處理與系統錯誤紀錄（`BasicExceptionlog` 寫入與每日轉存）、系統異動歷程（`BasicSyslog` 自動寫入與轉存）、各狀態碼的 `ApiResponse`、安全標頭、速率限制、驗證碼、DPAPI 機密檔讀取（`Extensions/SecretStore.cs`）與 `Secrets\Protect-Secrets.ps1`、單一密碼設定方法、登出撤銷 JWT（`BasicLogoutlog`）、密碼即將到期通知（背景服務與 `BasicChecklogintimeSendMailLog`）、郵件範本、前端 interceptor 與登入狀態、部署子路徑、`web.config`），不需另外撰寫。
 
 1. **複製範本**：
    - `Copy-Item -LiteralPath "<範本>\project" -Destination "<專案目錄>" -Recurse`（目標目錄不存在時會一併建立；上層資料夾不存在時先以 `New-Item -ItemType Directory` 建立）。
    - 發佈腳本另外複製：`Copy-Item -LiteralPath "D:\Jovi\Localhost\_ClaudeCode\_Claude_Standards\skills\publish-project\templates\publish.ps1" -Destination "<專案目錄>\publish.ps1"`（範本為 UTF-8 with BOM，複製即保留）。
-2. **產生金鑰與雜湊**：將 `<範本>\keygen` 以 `Copy-Item -Recurse` 複製到 scratchpad，執行 `dotnet run --project <scratchpad>\keygen\keygen.csproj -- "<第 10 項管理員密碼>" "<第 10 項一般使用者密碼>"`，取得 `AES256Key`、`AES256IV`、`JwtKey`（Base64，`TokenService` 以 Base64 解碼）、`AdminPasswordHash`、`GuestPasswordHash`。輸出含機密，只用於填入範本，不寫入回報。不可沿用其他專案的值。
+2. **產生密碼雜湊**：將 `<範本>\keygen` 以 `Copy-Item -Recurse` 複製到 scratchpad，執行 `dotnet run --project <scratchpad>\keygen\keygen.csproj -- "<第 10 項管理員密碼>" "<第 10 項一般使用者密碼>"`，取得 `AdminPasswordHash`、`GuestPasswordHash`，只用於填入範本，不寫入回報。（JWT 金鑰由 `Protect-Secrets.ps1` 自動產生，不由 keygen 處理。）
 3. **替換佔位符**：以 Edit 工具將範本中的 `__名稱__` 換成實際值：
 
    | 佔位符 | 值 | 所在檔案 |
    | --- | --- | --- |
-   | `__PROJECT_NAME__` | 第 1 項 | `backend/appsettings.json`、`frontend/.env`、`CLAUDE.md` |
+   | `__PROJECT_NAME__` | 第 1 項 | `backend/appsettings.json`、`backend/Extensions/SecretStore.cs`（DPAPI entropy）、`Secrets/Protect-Secrets.ps1`（`$ProjectName`，須與前者一致）、`frontend/.env`、`CLAUDE.md` |
    | `__PROJECT_NAME_LOWER__` | 第 1 項轉小寫 | `frontend/package.json`、`frontend/package-lock.json`（兩處） |
    | `__PROJECT_PURPOSE__` | 第 2 項 | `CLAUDE.md` |
    | `__BACKEND_PORT__` | 5100～5999 中未被其他專案使用的埠號 | `backend/Properties/launchSettings.json`、`frontend/vite.config.ts`、`CLAUDE.md` |
-   | `__AES256_KEY__`、`__AES256_IV__` | keygen 輸出 | `backend/appsettings.json` |
-   | `__ENC_CONNECTION_STRING__`、`__ENC_JWT_KEY__`、`__ENC_SMTP_PASSWORD__` | 第 4 步產生的加密值 | `backend/appsettings.json` |
    | `__FRONTEND_URL__` | 第 18 項（`正式網址` 有填時用正式網址，否則 `http://localhost/<專案名稱>`） | `backend/appsettings.json`、`CLAUDE.md` |
    | `__SMTP_ENABLED__`、`__SMTP_HOST__`、`__SMTP_PORT__`、`__SMTP_USE_SSL__`、`__SMTP_SENDER_NAME__`、`__SMTP_SENDER_EMAIL__`、`__SMTP_USERNAME__` | 第 17 項（`SendMail_Info.txt` 不存在時 `Enabled` 為 `false`、其餘留空字串、Port `587`、UseSsl `true`） | `backend/appsettings.json` |
    | `__SEED_YEAR__`、`__SEED_MONTH__`、`__SEED_DAY__` | 建立專案當日（數字，不補 0） | `backend/Data/SeedData.cs` |
@@ -152,13 +151,23 @@ sqlcmd -?            # 選用，用於確認資料庫連線與版本（SELECT SE
    | `__DB_SERVER__`、`__DB_NAME__`、`__DB_AUTH__` | 第 6、7 項（`__DB_AUTH__` 為「SQL 帳密驗證」或「Windows 整合驗證」） | `CLAUDE.md` |
    | `__DEPLOY_DESCRIPTION__` | 第 19 項：「IIS（需 IIS 10 以上與 ASP.NET Core Hosting Bundle）」或「Kestrel 獨立執行」 | `CLAUDE.md` |
 
-   - 加密值須先完成上表其餘替換（至少 `__AES256_KEY__`、`__AES256_IV__`）並 `dotnet build`，才能以工具模式產生，見第 4 步。
+   - `Secrets/Protect-Secrets.ps1` 須維持 UTF-8 with BOM：替換後檢查前 3 個位元組為 `EF BB BF`（規範檢查 hook 也會提示），遺失時以 PowerShell 重新以含 BOM 的 UTF-8 寫回。
    - 替換完成後以 Grep 搜尋 `__[A-Z0-9_]+__`（排除 `node_modules`），須為 0 筆。
-4. **加密機密**：`dotnet build <backend 絕對路徑>\backend.csproj` 後，以 `dotnet run --project <backend 絕對路徑>\backend.csproj --no-build -- encrypt "<明文>"` 逐一產生：
-   - 連線字串：`DB_DefaultConnection.txt` 的 `DefaultConnection`（`<專案名稱>` 替換為第 1 項）；未含 `TrustServerCertificate` 時加上 `TrustServerCertificate=True;`（SqlClient 預設加密連線，本機 SQL Server 為自簽憑證）。
-   - JWT 金鑰：keygen 輸出的 `JwtKey`。
-   - SMTP 密碼：`SendMail_Info.txt` 的 `Password`；檔案不存在時 `__ENC_SMTP_PASSWORD__` 換成空字串（為空時不解密）。
-   - 明文不得寫入專案任何檔案或回報內容。
+4. **機密檔（人工產生，固定暫停點）**：機密值不經 Claude，也不放在命令列參數，由使用者在本機執行腳本輸入。
+   - 停下並請使用者執行以下指令（開發機，**不加** `-AppPoolName`），一次貼一行：
+
+     ```powershell
+     powershell -ExecutionPolicy Bypass -File "<專案目錄>\Secrets\Protect-Secrets.ps1"
+     ```
+
+   - 同時告知各項的來源，**不顯示明文**：
+     - `ConnectionStrings:DefaultConnection`：`_Project_Info\DB_DefaultConnection.txt` 的 `DefaultConnection`，`<專案名稱>` 換成第 1 項；未含 `TrustServerCertificate` 時加上 `TrustServerCertificate=True;`（SqlClient 預設加密連線，本機 SQL Server 為自簽憑證）。
+     - `Jwt:Key`：自動產生，不需輸入。
+     - `Smtp:Password`：`_Project_Info\SendMail_Info.txt` 的 `Password`；檔案不存在時直接按 Enter 跳過。
+     - 輸入時畫面不顯示字元；貼上用滑鼠右鍵，不要按 Ctrl+V。
+   - 使用者回覆完成後，執行 `powershell -NoProfile -ExecutionPolicy Bypass -File "<專案目錄>\Secrets\Protect-Secrets.ps1" -Verify`，必要項目須為 OK（結束代碼 0）；失敗時列出結果請使用者重新執行，不自行產生或修改 `secrets.json`。
+   - 等待期間可先完成不需要資料庫的第 5～7 步；第 8 步 Migration 與第 4 節驗證須在 `-Verify` 通過後才執行。
+   - Claude 不代為產生 `secrets.json`（不以管線或參數傳入明文），也不把明文寫入專案任何檔案或回報內容。
 5. **主色與 Logo**（第 24 項，留白則略過）：
    - 主色：將 `frontend/src/style.css` 的 `@theme` 中 `--color-primary-50`～`--color-primary-900` 換成以主色為 `600` 的同色系深淺；郵件範本 `backend/Template/ResetPassword.html`、`backend/Template/PasswordExpireNotice.html` 按鈕的 `background` 一併換成主色。
    - Logo：複製圖檔至 `frontend/src/assets/logo.<副檔名>`，在 `frontend/src/layouts/AdminLayout.vue` 側邊選單標題與 `frontend/src/views/Login/Index.vue` 標題前加上 `<img>`（以 `import logoUrl from '@/assets/logo.<副檔名>'` 引用，`alt` 為系統名稱），保留系統名稱文字；`frontend/index.html` 加上 `<link rel="icon" href="/src/assets/logo.<副檔名>" />`。
@@ -200,7 +209,7 @@ sqlcmd -?            # 選用，用於確認資料庫連線與版本（SELECT SE
    - `appsettings.json` 檢查只列出結果、不改設定值；`正式網址` 留白時 `App:FrontendUrl` 為 `localhost` 屬預期，列為待辦，不視為紅燈。
    - `VITE_APP_BASE` 已由佔位符設定，確認為 `/<專案名稱>/`；`owasp-check` 已於第 4 節執行，不重複。
 2. **執行發佈**：先停止第 4 節啟動的所有背景後端（避免輸出目錄被鎖住），以 `powershell -NoProfile -File "<專案目錄>\publish.ps1" -SkipNpmInstall` 執行（第 3 節已 `npm ci`）。失敗時不修改腳本繞過，依 `publish-project` 列出的常見原因排查；排除後仍失敗為紅燈，停下回報錯誤輸出。
-3. **測試發佈結果**：以 `dotnet <publish 絕對路徑>\backend.dll --environment Production --contentRoot <publish 絕對路徑> --urls http://localhost:<port>` 背景啟動（須指定 `--contentRoot`，否則找不到 `appsettings.json` 與 `wwwroot`），確認：
+3. **測試發佈結果**：以 `dotnet <publish 絕對路徑>\backend.dll --environment Production --contentRoot <publish 絕對路徑> --urls http://localhost:<port> --SecretsFile=<專案目錄>\Secrets\secrets.json` 背景啟動（須指定 `--contentRoot`，否則找不到 `appsettings.json` 與 `wwwroot`；`appsettings.json` 的 `SecretsFile` 為正式機路徑，測試時以命令列改指開發機的機密檔），確認：
    - 子路徑首頁（`/` 與 SPA 路由，如 `/login`）回 200 且 `index.html` 為 `Cache-Control: no-cache`，內容的資源路徑使用 `/<專案名稱>/assets/`。
    - `/swagger` 與不存在的檔案路徑（如 `/missing.js`）回 404。
    - API 回應含安全標頭、無 `Server` 標頭。
@@ -209,4 +218,4 @@ sqlcmd -?            # 選用，用於確認資料庫連線與版本（SELECT SE
 
 ## 6. 完成回報
 
-明確列出：已完成項目、未執行的步驟與原因、驗證腳本結果與資料筆數比對（驗證期間新增的 `BasicExceptionlog` 列出 Id、MethodName 與修正內容）、預設管理員與一般使用者帳號（提醒一般使用者正式上線前停用或變更密碼）、產生加密值的指令、`owasp-check` 結果、發佈結果與部署提醒，以及「尚未 commit，請確認後自行 commit；正式部署前 commit 後重新發佈」。
+明確列出：已完成項目、未執行的步驟與原因、驗證腳本結果與資料筆數比對（驗證期間新增的 `BasicExceptionlog` 列出 Id、MethodName 與修正內容）、預設管理員與一般使用者帳號（提醒一般使用者正式上線前停用或變更密碼）、機密檔說明（`Secrets\secrets.json` 已以 DPAPI 產生且不進版控；正式機須將 `Secrets\` 搬到網站資料夾外（預設 `D:\Secrets\<專案名稱>\`）並以 `-AppPoolName` 重新產生，路徑不同時調整 `SecretsFile`）、`owasp-check` 結果、發佈結果與部署提醒，以及「尚未 commit，請確認後自行 commit；正式部署前 commit 後重新發佈」。

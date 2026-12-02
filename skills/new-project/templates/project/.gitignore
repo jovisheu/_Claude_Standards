@@ -10,6 +10,9 @@ dist/
 .env.local
 .env.*.local
 
+# 機密檔（DPAPI 加密，只能在產生的主機解密；由 Secrets/Protect-Secrets.ps1 產生）
+Secrets/secrets.json
+
 # 發佈產物（由 publish.ps1 產生）
 publish/
 backend/wwwroot/

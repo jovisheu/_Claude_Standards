@@ -1,2 +1,6 @@
 # 含明文密碼，不得納入版控
 _Project_Info/
+
+# 建置產物（如 keygen 範本建置後產生）
+bin/
+obj/

@@ -27,13 +27,11 @@
    - 安全設定：JWT 驗證（簽章、Issuer、Audience、期限；`OnTokenValidated` 確認使用者仍啟用且安全戳記相符，見 `references\auth-baseline.md`）、預設 `[Authorize]`、安全標頭、移除 `Server` 標頭、`Cache-Control: no-store`、Swagger 僅限 Development（非 Development 時 `/swagger` 明確回 404，不落入 SPA fallback）、速率限制。
    - 密碼設定統一由單一方法處理；郵件範本放 `Template/` 並於啟動時載入。
    - 密碼即將到期通知：依 `references\auth-baseline.md`「密碼即將到期通知」實作背景服務（`Services/BasicChecklogintimeSendMails/`，以 `IServiceScopeFactory` 取得 DbContext，直接呼叫 `IMailService.SendAsync`，寄送成功才寫入 `BasicChecklogintimeSendMailLog`）與郵件範本 `Template/PasswordExpireNotice.html`；`BasicChecklogintimeSendMailLog` 加入 `BasicSyslogSaveTracker.LogTables`。
-   - 連線字串、JWT 金鑰、SMTP 密碼：以 AES-256 加密後寫入 `appsettings.json`（SMTP 密碼為空時不解密）。
-     - `AES256Key`（32 字元）、`AES256IV`（16 字元）以 `RandomNumberGenerator` 從英數字隨機產生，每個專案各自一組，寫在 `appsettings.json` 頂層。
-     - `Extensions/ConfigEncryption.cs`：使用 .NET 內建 `Aes`（CBC、PKCS7），加密值以 Base64 儲存；解密失敗或長度不符時拒絕啟動，錯誤訊息不含原始值。
-     - `Program.cs` 在註冊服務前解密，結果存入區域變數（連線字串直接傳給 `UseSqlServer`，並設定 `o => o.UseCompatibilityLevel(150)`（SQL Server 2019 基準，見通用規範「資料庫版本」）；JWT 金鑰以 `PostConfigure<JwtSettings>` 設定）；不寫回 `IConfiguration`，否則 appsettings 重新載入時會還原成加密值。
-     - 提供工具模式 `dotnet run -- encrypt "<明文>"`，讀取輸出目錄的 `appsettings.json` 並印出加密值，用來產生上述加密值，以及之後更換時使用。
-     - 連線字串取自 `DB_DefaultConnection.txt`、SMTP 密碼取自 `SendMail_Info.txt` 的明文，以本專案金鑰加密；連線字串未含 `TrustServerCertificate` 時加上 `TrustServerCertificate=True;`（SqlClient 預設加密連線，本機 SQL Server 為自簽憑證）。不可沿用其他專案的加密值（金鑰不同會解密失敗、拒絕啟動），明文不得寫入專案任何檔案或回報內容。
-     - JWT 金鑰以 `RandomNumberGenerator` 產生至少 48 位元組；金鑰格式（Base64 或一般字串）須與簽章程式的解碼方式一致。
+   - 連線字串、JWT 金鑰、SMTP 密碼：以 Windows DPAPI（LocalMachine）加密存於 `secrets.json`，`appsettings*.json` 的這三個欄位一律為空字串。
+     - 專案根目錄的 `Secrets/`（`Protect-Secrets.ps1`、`README.md`）直接複製範本 `templates\project\Secrets\`，替換 `$ProjectName`；`.gitignore` 加入 `Secrets/secrets.json`。
+     - `Extensions/SecretStore.cs` 比照範本：讀取 `SecretsFile`（相對路徑以 ContentRoot 為基準；開發 `appsettings.Development.json` 為 `..\\Secrets\\secrets.json`，正式 `appsettings.json` 為 `D:\\Secrets\\<專案名稱>\\secrets.json`），值為 `DPAPI:<Base64>`，以 `ProtectedData.Unprotect`（entropy 為專案名稱，須與腳本一致）解密；套件 `System.Security.Cryptography.ProtectedData` 依 `add-package` 規則選版本。檔案不存在、必要值缺少、無法解密或 appsettings 留有機密值時拒絕啟動，錯誤訊息不含原始值。
+     - `Program.cs` 在註冊服務前讀取（非 Windows 時拒絕啟動），結果存入區域變數（連線字串直接傳給 `UseSqlServer`，並設定 `o => o.UseCompatibilityLevel(150)`（SQL Server 2019 基準，見通用規範「資料庫版本」）；JWT 金鑰以 `PostConfigure<JwtSettings>` 設定）；不寫回 `IConfiguration`。
+     - `secrets.json` 依 `SKILL.md` 第 3 節第 4 步由使用者人工執行腳本產生（JWT 金鑰由腳本自動產生，Base64 解碼後 64 位元組，簽章程式以 Base64 解碼），Claude 只執行 `-Verify`；明文不得寫入專案任何檔案或回報內容。
    - 不使用 `dotnet user-secrets`。
    - `Program.cs`、`appsettings*.json`、`launchSettings.json` 直接以 Write 覆寫。
 2. **前端**：Vite + Vue 3 + TypeScript，安裝 Pinia、Axios、Tailwind CSS v4，以 `package-lock.json` 鎖定版本；依規範建立 `src/views/[Feature]/` 結構、Axios interceptor（`handled` 標記）、登入狀態（檢查 `expiresAt`）、路由守衛；版面為側邊選單 + 頂列的後台版面，主色、Logo 依第 24 項。
